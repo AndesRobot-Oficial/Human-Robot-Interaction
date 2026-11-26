@@ -36,3 +36,16 @@ objetos:
   cube: rubik_cube
   bottle: bottle
   bag: bag
+  cup: cup
+
+ubicacion_objetos:
+  bowl: cabinet
+  fork: cabinet
+  spoon: cabinet
+  pringles: cabinet
+  cup: cabinet
+  redbull_can: refrigerator
+  bottle: refrigerator
+  card: coffee_table
+  rubik_cube: shelf
+  bag: coat_rack

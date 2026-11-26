@@ -93,7 +93,7 @@ de tópico, se cambia ahí sin tocar código (ver `docs/arquitectura.md`).
 | Archivo | Para qué |
 |---|---|
 | `hri_orchestrator/config/frases.yaml` | Todo lo que dice el robot. `{nombre}`, `{objeto}`, etc. se reemplazan solos |
-| `hri_orchestrator/config/nombres.yaml` | `lugares_reto`: lugares del flujo → waypoint (`puerta: indoor`). `lugares`: lo que dice la persona → waypoint (`fridge: refrigerator`). `objetos`: lo que dice la persona → clase de Visión (`red bull: redbull_can`) |
+| `hri_orchestrator/config/nombres.yaml` | `lugares_reto`: lugares del flujo → waypoint (`puerta: indoor`). `lugares`: lo que dice la persona → waypoint (`fridge: refrigerator`). `objetos`: lo que dice la persona → clase de Visión (`red bull: redbull_can`). `ubicacion_objetos`: dónde buscar cada objeto si la orden no dice el lugar (`bag: coat_rack`) |
 | `hri_orchestrator/config/topicos.yaml` | Tópicos y acciones de Navegación, Visión y Garra |
 | `hri_orchestrator/config/casa_lugares.yaml` | Copia de los waypoints de Navegación (repo `Navegation`, `maps/casa_lugares.yaml`) |
 | `hri_speech/config/voz.yaml` | Límite y pausa del STT, voz del TTS (`mb-us1` Martha, `en-us` Milo), valores del timbre |

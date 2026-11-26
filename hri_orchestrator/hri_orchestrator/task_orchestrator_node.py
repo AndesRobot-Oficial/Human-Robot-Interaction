@@ -105,13 +105,19 @@ class TaskOrchestratorNode(Node):
                 continue
             r = self.c.hri.interpretar_orden(texto)
             objeto, lugar = r.get('objeto'), r.get('lugar')
-            if not objeto or not lugar:
+            if not objeto:
                 continue
             clase = self.nombres['objetos'].get(objeto.lower())
-            waypoint = self.nombres['lugares'].get(lugar.lower(), lugar.lower().replace(' ', '_'))
             if clase is None:
                 self.decir('objeto_desconocido', objeto=objeto)
                 continue
+            if lugar:
+                waypoint = self.nombres['lugares'].get(lugar.lower(), lugar.lower().replace(' ', '_'))
+            else:
+                waypoint = self.nombres.get('ubicacion_objetos', {}).get(clase)
+                if waypoint is None:
+                    continue
+                lugar = waypoint.replace('_', ' ')
             if waypoint not in self.c.nav.waypoints:
                 self.decir('lugar_desconocido', lugar=lugar)
                 continue

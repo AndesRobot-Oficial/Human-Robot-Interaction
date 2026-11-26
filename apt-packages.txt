@@ -18,8 +18,8 @@ pulseaudio-utils
 # ---------- TTS (hri_speech) ----------
 espeak-ng
 libespeak-ng-dev
-mbrola        # opcional
-mbrola-us1    # opcional
+mbrola
+mbrola-us1
 mbrola-us2    # opcional
 
 # ---------- Herramientas ----------
