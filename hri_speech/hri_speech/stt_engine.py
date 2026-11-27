@@ -63,6 +63,19 @@ OBJETOS = {
     "fork":"fork", "spoon":"spoon", "bottle":"bottle",
     "bag": "bag", "pringles": "pringles", "rubik cube": "rubik", "rubik": "rubik"
 }
+
+
+NOMBRES = {
+    "alejandra": "Alejandra", "alexandra": "Alejandra",
+    "nicolas": "Nicolás", "nicholas": "Nicolás",
+    "diego": "Diego",
+    "martha": "Martha", "milo": "Milo",
+}
+
+
+
+
+
 RELLENO = [
 
     "go", "bring", "take", "put", "pick", "up", "place", "get", "give",
@@ -158,7 +171,7 @@ def crear_reconocedor(modo, samplerate):
     if modo == "libre":
         rec = KaldiRecognizer(model, samplerate)
     else:
-        gramatica = json.dumps(list(LUGARES) + list(OBJETOS) + RELLENO)
+        gramatica = json.dumps(list(LUGARES) + list(OBJETOS) + list(NOMBRES) + RELLENO)
         rec = KaldiRecognizer(model, samplerate, gramatica)
     rec.SetWords(True)
     return rec
@@ -169,11 +182,13 @@ def resumir(palabras):
         return None
     lugar, conf_l = buscar(palabras, LUGARES)
     objeto, conf_o = buscar(palabras, OBJETOS)
+    nombre, conf_n = buscar(palabras, NOMBRES)
     return {
         "texto": " ".join(p["word"] for p in palabras),
         "confianza": round(cal_conf(palabras), 2),
         "lugar": lugar,
         "objeto": objeto,
+        "nombre": nombre,
     }
 
 
