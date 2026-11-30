@@ -1,0 +1,121 @@
+MARTHA "BRING ME X" - DEMO EN SIMULACION (HRI + NAVEGACION)
+============================================================
+
+Que es:
+  Demo en Gazebo de "Martha, bring me the cup". La persona pide un objeto por voz,
+  Martha va al lugar (keypoint) de ese objeto con Nav2 y vuelve.
+
+Contenido de martha_bring_me.zip:
+  Human-Robot-Interaction/   version anterior del repositorio de HRI con el paquete hri_fetch
+                             (voz_texto_node: STT con Vosk; fetch_node: entiende la orden,
+                             llama a Navegacion y habla con espeak-ng)
+  Navigation-MARTHA/         repositorio de Navegacion (rama busqueda-objetos) con los
+                             objetos en maps/casa_objetos.yaml y la vision simulada
+  *.patch                    los mismos cambios como git diff
+
+Importante:
+  - Es una evidencia de la demo. No usa el STT, TTS, LLM ni BERT actuales del repositorio
+    de HRI; la deteccion de Vision es simulada (vision_simulada.py de Navegacion).
+  - El HRI del zip usa el mismo contenedor ("hri") y la misma imagen (andesrobot/hri:humble)
+    que el HRI actual. Antes de correrlo, apagar el HRI actual y, al terminar, volver a
+    construir el actual (ver paso 5).
+
+Requisitos del computador:
+  - Ubuntu 22.04 o 24.04 con escritorio (Gazebo y RViz abren ventanas)
+  - Docker y Docker Compose v2, usuario en el grupo docker
+  - Microfono (opcional; se puede probar escribiendo la orden)
+  - Unos 15 GB libres (imagenes de Navegacion y HRI)
+
+
+PASO 0 - Descomprimir (terminal normal)
+---------------------------------------
+cd ~
+unzip martha_bring_me.zip -d martha_bring_me
+cd ~/martha_bring_me
+ls
+
+  Debe mostrar: Human-Robot-Interaction  Navigation-MARTHA  LEEME.md  y los .patch
+
+Si hay un HRI actual corriendo, apagarlo antes:
+cd ~/robocup/Human-Robot-Interaction && docker compose down
+
+
+PASO 1 - Navegacion (TERMINAL 1, terminal normal)
+-------------------------------------------------
+xhost +local:docker
+cd ~/martha_bring_me/Navigation-MARTHA
+chmod +x sim.sh
+./sim.sh nav
+
+  La primera vez construye la imagen (tarda varios minutos).
+  Se abren Gazebo con la casa de RoboCup@Home y RViz con Martha.
+  Si Gazebo o RViz se ven negros:  ./sim.sh stop  y luego  ./sim.sh software
+  Sin tarjeta NVIDIA:              ./sim.sh cpu
+
+
+PASO 2 - HRI (TERMINAL 2, terminal normal)
+------------------------------------------
+cd ~/martha_bring_me/Human-Robot-Interaction
+sed -i 's/self\.handle\b/self.goal_handle/g' hri_fetch/hri_fetch/fetch_node.py
+grep -c "self.handle\b" hri_fetch/hri_fetch/fetch_node.py
+bash scripts/download_models.sh
+ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 docker compose up -d --build --force-recreate
+docker compose exec hri bash
+
+  El sed corrige un error del zip (self.handle choca con un nombre interno de ROS 2).
+  El grep debe dar 0.
+
+Dentro del contenedor (prompt hri@...):
+colcon build --symlink-install --packages-select hri_fetch
+source install/setup.bash
+ros2 action list
+
+  Debe aparecer /nav/navigate_to_pose. Si no aparece, revisar que los dos contenedores
+  esten con ROS_DOMAIN_ID=12.
+
+
+PASO 3a - Probar con microfono (en el contenedor de HRI)
+--------------------------------------------------------
+ros2 launch hri_fetch fetch_sim.launch.py
+
+  Decir: "Martha, bring me the cup"
+  En RViz se ve a Martha ir a dining_table y volver a base.
+
+  Objetos y lugares:
+    cup -> dining_table        bowl -> counter          redbull -> refrigerator
+    card -> bedside_table      bag -> coat_rack         pringles -> coffee_table
+    rubik -> shelf
+  Decir "stop" o "cancel" detiene la orden.
+
+
+PASO 3b - Probar sin microfono (en el contenedor de HRI)
+--------------------------------------------------------
+ros2 launch hri_fetch fetch_sim.launch.py voz:=false
+
+En otra terminal normal:
+cd ~/martha_bring_me/Human-Robot-Interaction
+docker compose exec hri bash
+source install/setup.bash
+ros2 topic pub --once /hri/speech_text std_msgs/msg/String "{data: 'bring me the pringles'}"
+ros2 topic echo /hri/fetch_state
+
+
+PASO 4 - Pruebas opcionales de Navegacion (otra terminal normal)
+----------------------------------------------------------------
+cd ~/martha_bring_me/Navigation-MARTHA
+./sim.sh ir --lista
+./sim.sh ir sofa
+./sim.sh buscar cup dining_table
+
+  "ir" manda a Martha a un waypoint; "buscar" prueba la busqueda sala por sala con la
+  vision simulada.
+
+
+PASO 5 - Apagar todo
+--------------------
+Ctrl+C en las terminales donde corre el launch y la simulacion.
+cd ~/martha_bring_me/Human-Robot-Interaction && docker compose down
+cd ~/martha_bring_me/Navigation-MARTHA && ./sim.sh stop
+
+Para volver al HRI actual (reconstruye su imagen, que el zip reemplazo):
+cd ~/robocup/Human-Robot-Interaction && docker compose up -d --build
