@@ -1,51 +1,80 @@
-# Interfaces de otros equipos
+# Contrato de HRI con los otros equipos
 
-Según la ficha de `task_orchestrator_node` del documento de la líder. HRI es **cliente**:
-los tipos y campos los define cada equipo. Mientras no estén listos, el árbol usa
-*stubs* (`hri_orchestrator/behaviours/external/`) con los mismos puertos.
+El orquestador de HRI (`task_orchestrator_node`) es el único que da órdenes. Manda cada pedido por un tópico
+o una acción y espera la respuesta del otro equipo. Todo lo de este documento está en
+`hri_orchestrator/config/topicos.yaml`: si un equipo usa otro nombre de tópico, se cambia ahí sin tocar código.
 
-## Estructura y Electrónica (`/base/`)
+- Todos los equipos deben usar el mismo `ROS_DOMAIN_ID` (12 en Martha).
+- Si un equipo no responde a tiempo, HRI deja un aviso en el log y sigue con el paso siguiente.
+- Los textos que se comparan (ID de invitado, clase de objeto) deben ser **exactamente** los que manda HRI.
+- `hri_orchestrator/hri_orchestrator/simulador_equipos.py` responde como lo haría cada equipo: sirve de ejemplo
+  de qué publicar y cuándo.
 
-| Interfaz | Tipo | Campos | Stub |
+## Navegación
+
+| Sentido | Interfaz | Tipo | Contenido | Espera de HRI |
+|---|---|---|---|---|
+| HRI → Navegación | `/nav/navigate_to_pose` | Acción `nav2_msgs/action/NavigateToPose` | `pose` en el frame `map`: `x`, `y` y la orientación calculada del `yaw` del lugar | Servidor: 5 s. Aceptación: 10 s. Resultado: `tiempo_max_s` de `topicos.yaml` (120 s); si se vence, cancela la meta |
+
+HRI considera que llegó solo si el resultado es `SUCCEEDED`.
+
+Las poses salen de `hri_orchestrator/config/casa_lugares.yaml`, copia de `maps/casa_lugares.yaml` del repo
+`Navegation`. HRI usa estos nombres de lugar, así que el archivo de lugares del robot real debe tenerlos:
+
+| Lugar | Para qué |
+|---|---|
+| `indoor` | Puerta: recibir al invitado |
+| `sofa` | Llevar al invitado y tomar su pedido |
+| `living_room` | Sala: entregar el objeto |
+| `cabinet`, `refrigerator`, `coffee_table`, `shelf`, `coat_rack` | Lugar por defecto de cada objeto (`ubicacion_objetos` en `nombres.yaml`) |
+| Los de `lugares` en `nombres.yaml` | Cuando el invitado dice dónde buscar ("from the fridge") |
+
+## Visión
+
+| Sentido | Interfaz | Tipo | Contenido | Espera de HRI |
+|---|---|---|---|---|
+| HRI → Visión | `/vision/registrar_persona` | `std_msgs/String` | ID del invitado: `invitado_1` o `invitado_2`. Se manda al llegar a la puerta | — |
+| Visión → HRI | `/vision/persona_registrada` | `std_msgs/String` | El **mismo ID** cuando la cara quedó registrada | 30 s, mientras HRI conversa |
+| HRI → Visión | `/vision/buscar_objeto` | `std_msgs/String` | Clase a buscar (`cup`, `redbull_can`, `bowl`…). Se manda al llegar al lugar del objeto | — |
+| Visión → HRI | `/detected_object` | `std_msgs/String` | **Exactamente la clase pedida** cuando la encuentra | 30 s |
+| Visión → HRI | `/object_position` | `geometry_msgs/Point` | Posición del objeto. HRI la recibe pero todavía no la usa | — |
+| Visión → HRI | `/vision/persona_al_frente` | `std_msgs/String` | ID del invitado que el robot tiene enfrente (el mismo de `registrar_persona`) | 30 s, al volver a la sala |
+| Visión → HRI | `/vision/personas_sofa` | `std_msgs/String` (JSON) | Lado del sofá de cada invitado: `{"invitado_1": "izquierda", "invitado_2": "derecha"}` | 30 s, antes de presentarlos |
+
+Las clases que puede pedir HRI son las de `objetos` en `hri_orchestrator/config/nombres.yaml`.
+
+## Garra
+
+| Sentido | Interfaz | Tipo | Contenido | Espera de HRI |
+|---|---|---|---|---|
+| HRI → Garra | `/garra/agarrar` | `std_msgs/String` | Clase del objeto que Visión acaba de encontrar | — |
+| Garra → HRI | `/garra/tiene_objeto` | `std_msgs/Bool` | `true` cuando tiene el objeto | 60 s |
+| HRI → Garra | `/garra/entregar` | `std_msgs/Bool` | `true`: entregar el objeto a la persona que está enfrente; la garra le da 3 s para tomarlo | — |
+| Garra → HRI | `/garra/entregado` | `std_msgs/Bool` | `true` cuando lo soltó | 30 s |
+| HRI → Garra | `/garra/proceder` | `std_msgs/Bool` | `true`: tomar la bolsa que el anfitrión pone en la garra | La respuesta llega por `/garra/tiene_objeto` (`true`), 60 s |
+
+## Estructura y Electrónica
+
+HRI todavía no usa ninguna interfaz de `/base/`. El reto empieza con:
+
+| Sentido | Interfaz | Tipo | Contenido |
 |---|---|---|---|
-| `/base/start_button` | Tópico `std_msgs/Bool` | true al presionar el botón | Real (Topics2BB) |
-| `/base/start_sound` | Tópico `std_msgs/Bool` | true al recibir la señal de inicio | Real (Topics2BB) |
-| `/base/emergency_stop` | Tópico `std_msgs/Bool` | true = robot detenido | Real (Topics2BB) |
-| `/base/set_led_state` | Servicio `SetLedState.srv` | pattern (idle, listening, ready_handover, alert) → success | `SetLed` |
+| Cualquiera → HRI | `/orquestador/iniciar` | `std_msgs/Bool` | `true` para empezar. Lo puede publicar el botón de inicio o una terminal |
 
-## Navegación (`/nav/`)
+## Lo que publica HRI
 
-| Interfaz | Tipo | Campos | Stub |
-|---|---|---|---|
-| `/nav/pose` | Tópico `geometry_msgs/PoseStamped` | frame map | Real (Topics2BB) |
-| `/nav/safety_state` | Tópico `std_msgs/String` | "PARADO: sin lidar", "frenando"… | Real (Topics2BB) |
-| `/nav/set_initial_pose` | Servicio `SetInitialPose.srv` | PoseWithCovarianceStamped → success, message | `SetInitialPose` |
-| `/nav/navigate_to_pose` | Acción `NavigateToPose.action` (Nav2) | PoseStamped → distance_remaining → success | `NavigateToPose` |
-| `/nav/follow_person` | Acción `FollowPerson.action` | person_id → distance_to_person → success | `FollowPerson` |
-| `/nav/look` | Acción `LookAt.action` | person_id (-1 = target), target, continuous → on_target → success | `LookAt` |
-| `/nav/look_ahead` | Servicio `std_srvs/SetBool` | true = mirar hacia donde navega | `LookAhead` |
-| `/nav/detect_door` | Servicio `DetectDoor.srv` | → is_open, door_pose, hinge_side | `DoorIsOpen` |
+| Interfaz | Tipo | Contenido |
+|---|---|---|
+| `/orquestador/estado` | `std_msgs/String` | El paso en que va el reto, en texto (`yendo a sofa (sofa)`, `agarrando cup`…) |
 
-## Visión Computacional (`/vision/`)
+## Orden en que HRI usa cada interfaz
 
-| Interfaz | Tipo | Campos | Stub |
-|---|---|---|---|
-| `/vision/persons` | Tópico `PersonArray.msg` | persons[]: id, pose, posture, confidence | `StubTopic` |
-| `/vision/faces` | Tópico `FaceArray.msg` | faces[]: person_id, name, confidence | `StubTopic` |
-| `/vision/identify_person` | Servicio `IdentifyPerson.srv` | person_id → name, confidence | (no usado aún) |
-| `/vision/describe_person` | Servicio `DescribePerson.srv` | person_id → attribute | `DescribePerson` |
-| `/vision/detect_free_seat` | Servicio `DetectFreeSeat.srv` | → seat_pose, found | `DetectFreeSeat` |
-| `/vision/detect_handle` | Servicio `DetectHandle.srv` | door_pose → found, handle_pose, handle_type | `DetectHandle` |
-| `/vision/detect_bag` | Servicio `DetectBag.srv` | → bag_pose, found | (no usado aún) |
+Por cada invitado:
 
-## Brazo y Garra (`/arm/`)
+1. Timbre (interno de HRI) → `navigate_to_pose` a `indoor`.
+2. `registrar_persona` mientras pregunta el nombre y la bebida → `persona_registrada`.
+3. `navigate_to_pose` a `sofa` → pregunta qué traer.
+4. `navigate_to_pose` al lugar del objeto → `buscar_objeto` → `detected_object` → `agarrar` → `tiene_objeto`.
+5. `navigate_to_pose` a `living_room` → `persona_al_frente` → `entregar` → `entregado`.
 
-| Interfaz | Tipo | Campos | Stub |
-|---|---|---|---|
-| `/arm/gripper_state` | Tópico `GripperState.msg` | state (open, closed, holding_object), object_detected | `StubTopic` |
-| `/arm/pick_object` | Acción `PickObject.action` | target_pose, mode (grasp \| handover) → success | `PickObject` |
-| `/arm/move_to_pose` | Acción `MoveArmToPose.action` | pose_name o look_target → success | `MoveArmToPose` |
-| `/arm/point_to` | Acción `PointTo.action` | PointStamped target → success | `PointTo` |
-| `/arm/open_door` | Acción `OpenDoor.action` | handle_pose, direction (pull \| push) → success | `OpenDoor` |
-| `/arm/gesture` | Acción `Gesture.action` | gesture (wave, point, nod), target → success | (no usado aún) |
-| `/arm/place_object` | Acción `PlaceObject.action` | **No confirmado en la ficha** | `PlaceObject` |
+Al final: `personas_sofa` → presentaciones → `buscar_objeto` con `bag` → `proceder` → `tiene_objeto`.

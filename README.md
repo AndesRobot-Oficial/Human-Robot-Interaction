@@ -1,22 +1,41 @@
 # Human-Robot-Interaction
 
-Paquetes de ROS 2 (Humble) del equipo de Interacción Humano-Robot (HRI) de AndesRobot para RoboCup@Home 2027.
+Paquetes de ROS 2 Humble de Interacción Humano-Robot (HRI) de AndesRobot para RoboCup@Home 2027.
 HRI tiene tres partes: **Voz** (STT, TTS y timbre), **Intérprete** (LLM para nombre y bebida, BERT para órdenes)
-y **Orquestador** (lleva el flujo del reto y es el único que da órdenes a Navegación, Visión y Garra).
+y **Orquestador** (lleva el flujo del reto y da las órdenes al resto del robot).
 
-| Paquete | Qué tiene |
+## 1. Contenido
+
+| Carpeta | Qué tiene |
 |---|---|
 | `hri_speech` | `stt_engine.py` (Vosk), `tts_engine.py` (Piper), `timbre_engine.py` y sus nodos `stt_node`, `tts_node`, `timbre_node` |
 | `hri_llm` | Extractores de nombre y bebida con Phi-4 Mini (Ollama) y `llm_node` |
-| `hri_bert` | Extractor de objeto y lugar con el BERT de Juan Rivera y `bert_node` |
-| `hri_orchestrator` | `task_orchestrator_node` (el flujo), `conectores.py` (cómo se habla con los otros equipos), `simulador_equipos` y la configuración |
+| `hri_bert` | Extractor de objeto y lugar con BERT y `bert_node` |
+| `hri_orchestrator` | `task_orchestrator_node` (el flujo), `conectores.py` (tópicos y acciones hacia el resto del robot), `simulador_equipos` y la configuración |
 | `hri_bringup` | `hri.launch.py`, arranca todo |
+| `scripts/` | `download_models.sh` (modelos), `install_apt.sh` y `install_deps.sh` (dependencias sin Docker) |
+| `models/` | Modelos descargados (no se suben a GitHub) |
+| `docs/` | Arquitectura, interfaces, Docker y dependencias |
+| `Dockerfile`, `docker-compose.yml`, `docker/` | Contenedor de desarrollo |
 
-La arquitectura, los tópicos y lo que se le agregó a cada avance están en [`docs/arquitectura.md`](docs/arquitectura.md).
+## 2. Herramientas y librerías
 
-## 1. Instalar (una vez)
+| Parte | Herramientas y librerías |
+|---|---|
+| Base | Ubuntu 22.04, ROS 2 Humble (`rclpy`), Docker y Docker Compose |
+| STT | Vosk (`vosk-model-small-en-us-0.15`), `sounddevice` |
+| TTS | Piper (`piper-tts` 1.3.0, voces `en_US-amy-medium` y `en_US-ryan-medium`), `sounddevice`, `numpy` |
+| Timbre | `sounddevice`, `numpy` |
+| LLM | Ollama con `phi4-mini:3.8b`, `ollama`, `pydantic` |
+| BERT | `transformers` 4.46.3, `torch` 2.5.1 (CPU), modelo `checkpoint-339` |
+| Orquestador | `rclpy`, `nav2_msgs`, PyYAML |
 
-En el computador:
+Las librerías de Python están en `requirements.txt` y los paquetes del sistema en `apt-packages.txt`.
+Cómo agregar una nueva: [`docs/dependencias.md`](docs/dependencias.md).
+
+## 3. Instalar (una vez)
+
+Necesita Ubuntu 22.04 o 24.04 con Docker ([`docs/docker.md`](docs/docker.md)), micrófono y parlante.
 
 ```bash
 git clone git@github.com:AndesRobot-Oficial/Human-Robot-Interaction.git
@@ -27,10 +46,11 @@ ollama pull phi4-mini:3.8b
 docker compose up -d --build
 ```
 
-`download_models.sh` baja Vosk (`models/vosk/`) y BERT (`models/bert/`). Ollama corre en el computador, fuera de Docker;
-el contenedor lo ve porque usa la red del computador (`network_mode: host`).
+`download_models.sh` baja Vosk (`models/vosk/`), las voces de Piper (`models/piper/`) y BERT (`models/bert/`).
+Ollama corre en el computador, fuera de Docker; el contenedor lo ve porque usa la red del computador
+(`network_mode: host`).
 
-Por defecto el contenedor usa `ROS_DOMAIN_ID=12` y `ROS_LOCALHOST_ONLY=0`, como Martha. Para cambiarlo:
+El contenedor usa `ROS_DOMAIN_ID=12` y `ROS_LOCALHOST_ONLY=0`. Para cambiarlo:
 `ROS_DOMAIN_ID=42 docker compose up -d`.
 
 Compilar (dentro del contenedor, `docker compose exec hri bash`):
@@ -42,11 +62,11 @@ cd ~/hri_ws && colcon build --symlink-install && source install/setup.bash
 Si `colcon build` falla con `can't copy ... doesn't exist`, quedaron restos de una compilación vieja:
 `rm -rf ~/hri_ws/build/* ~/hri_ws/install/*` y compilar de nuevo.
 
-## 2. Probar cada avance solo (sin ROS)
+## 4. Probar cada parte sola (sin ROS)
 
 Dentro del contenedor, en `~/hri_ws/src/andesrobot_hri`:
 
-| Avance | Comando | Qué hacer |
+| Parte | Comando | Qué hacer |
 |---|---|---|
 | STT libre | `python3 -c "import sys; sys.path.insert(0,'hri_speech'); from hri_speech.stt_engine import escuchar; print(escuchar('libre'))"` | Decir "My name is John and I like coffee" |
 | STT orden | lo mismo con `escuchar('orden')` | Decir "Bring me the bowl from the kitchen" |
@@ -55,14 +75,13 @@ Dentro del contenedor, en `~/hri_ws/src/andesrobot_hri`:
 | BERT | `python3 hri_bert/hri_bert/bert_extractor.py "bring me the bowl from the kitchen"` | No hay que hablar |
 | Timbre | `python3 hri_speech/hri_speech/timbre_engine.py` (o `... calibrar`) | Poner un sonido de timbre |
 
-## 3. Probar todo HRI en ROS 2, sin los otros equipos
+## 5. Probar todo en ROS 2
 
 ```bash
 ros2 launch hri_bringup hri.launch.py simular:=true
 ```
 
-`simular:=true` arranca `simulador_equipos`, que responde como Navegación (acción `/nav/navigate_to_pose`),
-Visión y Garra. En otra terminal:
+`simular:=true` arranca `simulador_equipos`, que responde en lugar del resto del robot. En otra terminal:
 
 ```bash
 ros2 topic pub --once /orquestador/iniciar std_msgs/msg/Bool "{data: true}"
@@ -73,35 +92,27 @@ Después: poner el timbre, decir el nombre y la bebida, y cuando pregunte qué t
 `ros2 topic echo /orquestador/estado` muestra en qué paso va.
 
 Argumentos del launch: `simular` (false), `iniciar` (false: arranca solo, sin el `pub`),
-`esperar_timbre` (true: false salta el timbre).
+`esperar_timbre` (true: false salta el timbre). Sin `simular`, el orquestador usa las interfaces reales descritas en
+[`docs/contratos_externos.md`](docs/contratos_externos.md).
 
 Para probar un nodo suelto se puede publicar a mano, por ejemplo
 `ros2 topic pub --once /hri/say std_msgs/msg/String "{data: 'Hello'}"`.
 
-## 4. Con los otros equipos
-
-```bash
-ros2 launch hri_bringup hri.launch.py
-```
-
-Todos los contenedores deben tener el mismo `ROS_DOMAIN_ID` y `ROS_LOCALHOST_ONLY`.
-Lo que HRI espera de cada equipo está en `hri_orchestrator/config/topicos.yaml`. Si un equipo usa otro nombre
-de tópico, se cambia ahí sin tocar código (ver `docs/arquitectura.md`).
-
-## 5. Configuración (sin tocar código)
+## 6. Configuración (sin tocar código)
 
 | Archivo | Para qué |
 |---|---|
 | `hri_orchestrator/config/frases.yaml` | Todo lo que dice el robot. `{nombre}`, `{objeto}`, etc. se reemplazan solos |
-| `hri_orchestrator/config/nombres.yaml` | `lugares_reto`: lugares del flujo → waypoint (`puerta: indoor`). `lugares`: lo que dice la persona → waypoint (`fridge: refrigerator`). `objetos`: lo que dice la persona → clase de Visión (`red bull: redbull_can`). `ubicacion_objetos`: dónde buscar cada objeto si la orden no dice el lugar (`bag: coat_rack`) |
-| `hri_orchestrator/config/topicos.yaml` | Tópicos y acciones de Navegación, Visión y Garra |
-| `hri_orchestrator/config/casa_lugares.yaml` | Copia de los waypoints de Navegación (repo `Navegation`, `maps/casa_lugares.yaml`) |
-| `hri_speech/config/voz.yaml` | Límite y pausa del STT, voz del TTS de Piper (`en_US-amy-medium` Martha, `en_US-ryan-medium` Milo; se descargan en `models/piper` con `scripts/download_models.sh`), valores del timbre |
+| `hri_orchestrator/config/nombres.yaml` | `lugares_reto`: lugares del flujo → lugar del mapa (`puerta: indoor`). `lugares`: lo que dice la persona → lugar del mapa (`fridge: refrigerator`). `objetos`: lo que dice la persona → clase de objeto (`red bull: redbull_can`). `ubicacion_objetos`: dónde buscar cada objeto si la orden no dice el lugar (`bag: coat_rack`) |
+| `hri_orchestrator/config/topicos.yaml` | Nombres y tipos de los tópicos y acciones que usa el orquestador |
+| `hri_orchestrator/config/casa_lugares.yaml` | Lugares de la casa: nombre → pose (`x`, `y`, `yaw`) en el mapa |
+| `hri_speech/config/voz.yaml` | Límite y pausa del STT, voz del TTS (`en_US-amy-medium` Martha, `en_US-ryan-medium` Milo) y valores del timbre |
 
-## 6. Pendiente con otros equipos
+## 7. Documentación
 
-- `puerta → indoor`: Navegación no tiene un waypoint "puerta".
-- Visión: los tópicos de personas (`/vision/registrar_persona`, `/vision/persona_registrada`, `/vision/persona_al_frente`,
-  `/vision/personas_sofa`) y `/vision/buscar_objeto` son propuesta de HRI. Los de objetos (`/detected_object`, `/object_position`) son los de su repo.
-- Garra: todos sus tópicos son propuesta de HRI.
-- Objetos: Visión no tiene `cup`.
+| Archivo | Qué explica |
+|---|---|
+| [`docs/arquitectura.md`](docs/arquitectura.md) | Nodos, tópicos internos, conectores y flujo del reto |
+| [`docs/contratos_externos.md`](docs/contratos_externos.md) | Lo que el orquestador envía y espera por cada tópico y acción |
+| [`docs/docker.md`](docs/docker.md) | Instalar Docker y uso diario del contenedor |
+| [`docs/dependencias.md`](docs/dependencias.md) | Dónde agregar librerías y modelos |
