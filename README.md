@@ -6,7 +6,7 @@ y **Orquestador** (lleva el flujo del reto y es el único que da órdenes a Nave
 
 | Paquete | Qué tiene |
 |---|---|
-| `hri_speech` | `stt_engine.py` (Vosk), `tts_engine.py` (espeak-ng), `timbre_engine.py` y sus nodos `stt_node`, `tts_node`, `timbre_node` |
+| `hri_speech` | `stt_engine.py` (Vosk), `tts_engine.py` (Piper), `timbre_engine.py` y sus nodos `stt_node`, `tts_node`, `timbre_node` |
 | `hri_llm` | Extractores de nombre y bebida con Phi-4 Mini (Ollama) y `llm_node` |
 | `hri_bert` | Extractor de objeto y lugar con el BERT de Juan Rivera y `bert_node` |
 | `hri_orchestrator` | `task_orchestrator_node` (el flujo), `conectores.py` (cómo se habla con los otros equipos), `simulador_equipos` y la configuración |
@@ -96,7 +96,7 @@ de tópico, se cambia ahí sin tocar código (ver `docs/arquitectura.md`).
 | `hri_orchestrator/config/nombres.yaml` | `lugares_reto`: lugares del flujo → waypoint (`puerta: indoor`). `lugares`: lo que dice la persona → waypoint (`fridge: refrigerator`). `objetos`: lo que dice la persona → clase de Visión (`red bull: redbull_can`). `ubicacion_objetos`: dónde buscar cada objeto si la orden no dice el lugar (`bag: coat_rack`) |
 | `hri_orchestrator/config/topicos.yaml` | Tópicos y acciones de Navegación, Visión y Garra |
 | `hri_orchestrator/config/casa_lugares.yaml` | Copia de los waypoints de Navegación (repo `Navegation`, `maps/casa_lugares.yaml`) |
-| `hri_speech/config/voz.yaml` | Límite y pausa del STT, voz del TTS (`mb-us1` Martha, `en-us` Milo), valores del timbre |
+| `hri_speech/config/voz.yaml` | Límite y pausa del STT, voz del TTS de Piper (`en_US-amy-medium` Martha, `en_US-ryan-medium` Milo; se descargan en `models/piper` con `scripts/download_models.sh`), valores del timbre |
 
 ## 6. Pendiente con otros equipos
 

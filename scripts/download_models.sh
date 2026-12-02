@@ -3,7 +3,7 @@
 # Uso: bash scripts/download_models.sh
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p models/vosk models/llm models/bert
+mkdir -p models/vosk models/piper models/llm models/bert
 
 # ---------- STT: Vosk (ingles, modelo pequeno) ----------
 VOSK=vosk-model-small-en-us-0.15
@@ -15,6 +15,18 @@ if [ ! -d "models/vosk/$VOSK" ]; then
 else
     echo "Vosk ya esta descargado."
 fi
+
+PIPER_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US
+for VOZ in amy ryan; do
+    for EXT in onnx onnx.json; do
+        ARCHIVO=models/piper/en_US-$VOZ-medium.$EXT
+        if [ ! -s "$ARCHIVO" ]; then
+            echo "Descargando Piper: en_US-$VOZ-medium.$EXT"
+            wget -q --show-progress -O "$ARCHIVO" "$PIPER_URL/$VOZ/medium/en_US-$VOZ-medium.$EXT"
+        fi
+    done
+done
+echo "Voces de Piper listas en models/piper"
 
 # ---------- LLM (Juliana y Sara) ----------
 # TODO: descargar el modelo elegido en models/llm/

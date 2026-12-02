@@ -1,32 +1,33 @@
+from io import BytesIO
 from pathlib import Path
+import os
+import re
 import wave
-import sounddevice as sd
-from piper import PiperVoice
 
-import wave
 import numpy as np
 import sounddevice as sd
 from piper import PiperVoice
 
-modelo = "voces/en_US-ryan-medium.onnx"
-voz = PiperVoice.load(modelo)
+VOZ = "en_US-amy-medium"
+voces = {}
 
-def hablar_con_piper(texto):
-    texto_pronunciacion = correct_pronun(texto)
 
-    with wave.open("respuesta.wav", "wb") as archivo_wav:
-        voz.synthesize_wav(texto_pronunciacion, archivo_wav)
+def ruta_voz(nombre):
+    opciones = [
+        Path(os.environ.get("HRI_MODELS_DIR", "")) / "piper" / f"{nombre}.onnx",
+        Path(__file__).resolve().parents[2] / "models" / "piper" / f"{nombre}.onnx",
+    ]
+    for ruta in opciones:
+        if ruta.is_file():
+            return ruta
+    raise FileNotFoundError(f"No esta la voz {nombre}.onnx en models/piper (bash scripts/download_models.sh)")
 
-    with wave.open("respuesta.wav", "rb") as archivo_wav:
-        audio = archivo_wav.readframes(archivo_wav.getnframes())
-        muestras = np.frombuffer(audio, dtype=np.int16)
-        frecuencia = archivo_wav.getframerate()
 
-    sd.play(muestras, frecuencia)
-    sd.wait()
-# Busca el modelo dentro de Human-Robot-Interaction/voces
-carpeta_proyecto = Path(__file__).resolve().parents[2]
-modelo = carpeta_proyecto / "voces" / "en_US-lessac-medium.onnx"
+def cargar(nombre):
+    if nombre not in voces:
+        voces[nombre] = PiperVoice.load(str(ruta_voz(nombre)))
+    return voces[nombre]
+
 
 dicc_pronun = {"cocacola": "coh cah colah",
 "coca-cola": "coh cah colah",
@@ -60,33 +61,36 @@ dicc_pronun = {"cocacola": "coh cah colah",
 "washing_machine": "washing machine"
 }
 
-voz = PiperVoice.load(str(modelo))
-
 
 def correct_pronun(text):
-    for palabra, pronunciacion in dicc_pronun.items():
-        text = text.replace(palabra, pronunciacion)
+    for palabra, pronun in dicc_pronun.items():
+        text = re.sub(r"\b" + re.escape(palabra) + r"(?=s?\b)", pronun, text, flags=re.IGNORECASE)
     return text
+
+
+def hablar(texto, voz=VOZ):
+    modelo = cargar(voz)
+    with BytesIO() as buffer:
+        with wave.open(buffer, "wb") as archivo_wav:
+            modelo.synthesize_wav(correct_pronun(texto), archivo_wav)
+        buffer.seek(0)
+        with wave.open(buffer, "rb") as archivo_wav:
+            frecuencia = archivo_wav.getframerate()
+            audio = archivo_wav.readframes(archivo_wav.getnframes())
+    sd.play(np.frombuffer(audio, dtype=np.int16), frecuencia)
+    sd.wait()
+
+
+def hablar_con_piper(texto):
+    hablar(texto)
+
 
 def main():
     text_to_synth = (
         "On a quiet morning, the curious robot walked through the garden, greeting every bird and flower while practicing each word slowly, clearly, and with a cheerful voice."
     )
+    hablar(text_to_synth)
 
-    texto_pronunciacion = correct_pronun(text_to_synth)
-
-    # Guarda el audio en un archivo WAV
-    archivo_audio = "prueba.wav"
-    with wave.open(archivo_audio, "wb") as wav_file:
-        voz.synthesize_wav(texto_pronunciacion, wav_file)
-
-    # Lee el archivo y lo reproduce
-    with wave.open(archivo_audio, "rb") as wav_file:
-        audio = wav_file.readframes(wav_file.getnframes())
-        import numpy as np
-        sonido = np.frombuffer(audio, dtype=np.int16)
-        sd.play(sonido, wav_file.getframerate())
-        sd.wait()
 
 if __name__ == "__main__":
-    main() 
+    main()

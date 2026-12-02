@@ -12,7 +12,7 @@ class TtsNode(Node):
 
     def __init__(self):
         super().__init__('tts_node')
-        self.declare_parameter('voz', 'mb-us1')
+        self.declare_parameter('voz', 'en_US-amy-medium')
         self.cola = queue.Queue()
         self.iniciado = False
         self.pub_hablando = self.create_publisher(Bool, '/hri/hablando', 10)
