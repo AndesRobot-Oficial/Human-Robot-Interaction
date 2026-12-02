@@ -5,7 +5,7 @@ stt_node:
 
 tts_node:
   ros__parameters:
-    voz: mb-us1
+    voz: en_US-amy-medium
 
 timbre_node:
   ros__parameters:
