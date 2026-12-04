@@ -2,6 +2,7 @@ stt_node:
   ros__parameters:
     limite_s: 15.0
     pausa_s: 1.5
+    nombres_es: ""
 
 tts_node:
   ros__parameters:

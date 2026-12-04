@@ -15,6 +15,7 @@ class TaskOrchestratorNode(Node):
         self.declare_parameter('carpeta_config', '')
         self.declare_parameter('esperar_timbre', True)
         self.declare_parameter('intentos', 3)
+        self.declare_parameter('reintentos_nav', 1)
         self.declare_parameter('auto_iniciar', False)
         carpeta = self.get_parameter('carpeta_config').value or None
         self.frases = cargar_yaml('frases.yaml', carpeta)
@@ -56,10 +57,14 @@ class TaskOrchestratorNode(Node):
 
     def ir(self, lugar):
         waypoint = self.nombres['lugares_reto'].get(lugar, lugar)
-        self.estado(f'yendo a {lugar} ({waypoint})')
-        llego = self.c.nav.ir_a(waypoint)
-        self.estado(f'llego a {lugar}' if llego else f'no llego a {lugar}')
-        return llego
+        for intento in range(1 + max(0, self.get_parameter('reintentos_nav').value)):
+            self.estado(f'yendo a {lugar} ({waypoint})' if intento == 0 else f'reintento {intento}: yendo a {lugar} ({waypoint})')
+            if self.c.nav.ir_a(waypoint):
+                self.estado(f'llego a {lugar}')
+                return True
+            self.estado(f'no llego a {lugar}')
+        self.decir('no_llegue')
+        return False
 
     def registrar_invitado(self, invitado):
         vision = {}
@@ -70,12 +75,13 @@ class TaskOrchestratorNode(Node):
         datos = {'nombre': None, 'bebida': None}
         for intento in range(self.get_parameter('intentos').value):
             self.decir('preguntar' if intento == 0 else 'repetir')
-            texto = self.c.hri.escuchar('libre')
-            self.get_logger().info(f'[invitado] "{texto}"')
+            texto = self.c.hri.escuchar('invitado')
+            nombre_es = self.c.hri.nombre_escuchado()
+            self.get_logger().info(f'[invitado] "{texto}" nombre: {nombre_es}')
             if not texto:
                 continue
             r = self.c.hri.interpretar_invitado(texto)
-            datos['nombre'] = r.get('nombre') or datos['nombre']
+            datos['nombre'] = nombre_es or r.get('nombre') or datos['nombre']
             datos['bebida'] = r.get('bebida') or datos['bebida']
             if datos['nombre'] and datos['bebida']:
                 break

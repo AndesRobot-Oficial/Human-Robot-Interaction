@@ -16,7 +16,8 @@ o una acción y espera la respuesta del otro equipo. Todo lo de este documento e
 |---|---|---|---|---|
 | HRI → Navegación | `/nav/navigate_to_pose` | Acción `nav2_msgs/action/NavigateToPose` | `pose` en el frame `map`: `x`, `y` y la orientación calculada del `yaw` del lugar | Servidor: 5 s. Aceptación: 10 s. Resultado: `tiempo_max_s` de `topicos.yaml` (120 s); si se vence, cancela la meta |
 
-HRI considera que llegó solo si el resultado es `SUCCEEDED`.
+HRI considera que llegó solo si el resultado es `SUCCEEDED`. Si no llega, envía la meta otra vez
+(`reintentos_nav` del orquestador, 1 por defecto) y, si vuelve a fallar, lo dice en voz alta y sigue con el reto.
 
 Las poses salen de `hri_orchestrator/config/casa_lugares.yaml`, copia de `maps/casa_lugares.yaml` del repo
 `Navegation`. HRI usa estos nombres de lugar, así que el archivo de lugares del robot real debe tenerlos:

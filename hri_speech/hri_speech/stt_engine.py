@@ -5,6 +5,7 @@ from vosk import Model, KaldiRecognizer
 import time
 import os 
 import json
+import unicodedata
 
 base_dir = os.path.dirname(os.path.realpath(__file__))
 
@@ -23,6 +24,36 @@ def ruta_modelo(nombre="vosk-model-small-en-us-0.15"):
 
 model_path = ruta_modelo()
 model= Model(model_path) #para que funcione vosk dentro de la carpeta
+
+ruta_es = ruta_modelo("vosk-model-small-es-0.42")
+modelo_es = Model(ruta_es) if os.path.isdir(ruta_es) else None
+NOMBRES_ES = []
+
+NOMBRES_COMUNES = set("""
+adriana alba alejandra alexandra alicia amparo ana andrea angela angelica antonia araceli aurora
+beatriz blanca camila carla carmen carolina catalina cecilia celia clara claudia constanza cristina
+daniela diana dolores dora elena eliana elisa elizabeth elsa emilia emma esperanza estefania esther
+eugenia eva fabiola fernanda flor gabriela gilma gina gloria graciela guadalupe hilda ines irene
+isabel isabela isabella jacqueline jimena johana josefina juana juanita julia juliana julieta karen
+karina laura leidy leticia liliana lina lorena lucia luisa luz maite manuela marcela margarita maria
+mariana maribel marina marisol marta martha mercedes miriam monica natalia nathalia nelly nicole
+nora olga paola patricia paula paulina pilar raquel rebeca regina rocio rosa rosario ruth salome
+sandra sara sarah silvia sofia sonia stella susana tatiana teresa valentina valeria vanessa veronica
+victoria viviana ximena yolanda yesenia yuliana zoraida abel adolfo adrian agustin alberto alejandro
+alex alexander alfonso alfredo alonso alvaro andres angel antonio armando arturo benjamin bernardo
+bruno camilo carlos cesar cristian cristobal daniel dario david diego eduardo elias emilio emmanuel
+enrique ernesto esteban eugenio fabian facundo federico felipe fernando francisco gabriel gerardo
+german gilberto gonzalo guillermo gustavo hector hernan hernando horacio hugo ignacio ivan jaime
+javier jeronimo jesus joaquin jorge jose josue juan julian julio leonardo lorenzo luis manuel marco
+marcos mario martin mateo matias mauricio maximiliano miguel milo moises nelson nicolas norberto
+octavio orlando oscar pablo pedro rafael ramiro ramon raul ricardo roberto rodrigo rogelio ruben
+salvador samuel santiago sebastian sergio simon tomas ulises valentin vicente victor wilson william
+yeison alexis angie brayan brian bryan carol cindy daisy dayana didier edgar edison edwin emiliano
+fabio farid freddy fredy gladys hamilton harold heidi ingrid jairo jefferson jennifer jenny jessica
+jhon jhonny johan john jonathan jonny karol katherine kelly kevin lizbeth lizeth michael milena
+natalie nataly nidia richard robinson sharon shirley steven thiago uriel valery wilder wilmer
+yeferson yuli yuri
+""".split())
 
 
 
@@ -168,7 +199,7 @@ def mostrar(resultado_json):
 
 
 def crear_reconocedor(modo, samplerate):
-    if modo == "libre":
+    if modo in ("libre", "invitado"):
         rec = KaldiRecognizer(model, samplerate)
     else:
         gramatica = json.dumps(list(LUGARES) + list(OBJETOS) + list(NOMBRES) + RELLENO)
@@ -192,6 +223,73 @@ def resumir(palabras):
     }
 
 
+def crear_reconocedor_es(samplerate):
+    if modelo_es is None:
+        return None
+    if NOMBRES_ES:
+        rec = KaldiRecognizer(modelo_es, samplerate, json.dumps(NOMBRES_ES + ["[unk]"]))
+    else:
+        rec = KaldiRecognizer(modelo_es, samplerate)
+    rec.SetWords(True)
+    return rec
+
+
+ANTES_DEL_NOMBRE = [["name", "is"], ["name's"], ["names"], ["i", "am"], ["i'm"], ["call", "me"]]
+DESPUES_DEL_NOMBRE = {"and", "i", "i'm", "my", "like", "love", "want", "drink", "prefer", "please"}
+
+
+def ventana_nombre(palabras_en):
+    lista = [p["word"] for p in palabras_en]
+    for i in range(len(lista)):
+        for frase in ANTES_DEL_NOMBRE:
+            n = len(frase)
+            if lista[i:i + n] == frase and i + n < len(lista):
+                inicio = palabras_en[i + n]["start"]
+                fin = palabras_en[i + n]["end"] + 1.0
+                for p in palabras_en[i + n + 1:]:
+                    if p["word"] in DESPUES_DEL_NOMBRE:
+                        fin = p["start"]
+                        break
+                return inicio, fin
+    return None
+
+
+def sin_tildes(palabra):
+    return "".join(c for c in unicodedata.normalize("NFD", palabra.lower()) if unicodedata.category(c) != "Mn")
+
+
+def es_nombre(palabra):
+    clave = sin_tildes(palabra)
+    return clave in NOMBRES_COMUNES or clave in {sin_tildes(n) for n in NOMBRES_ES}
+
+
+def grupos_de_nombres(palabras_es, minimo):
+    grupos, actual = [], []
+    for p in palabras_es:
+        if es_nombre(p["word"]) and p["conf"] >= minimo:
+            actual.append(p)
+        elif actual:
+            grupos.append(actual)
+            actual = []
+    if actual:
+        grupos.append(actual)
+    return grupos
+
+
+def nombre_espanol(palabras_en, palabras_es):
+    ventana = ventana_nombre(palabras_en)
+    if ventana:
+        dentro = [p for p in palabras_es if ventana[0] - 0.3 <= p["start"] < ventana[1]]
+        nombres = [p["word"] for p in dentro if es_nombre(p["word"])]
+        if nombres:
+            return " ".join(nombres).title()
+    grupos = grupos_de_nombres(palabras_es, UMBRAL)
+    if grupos:
+        mejor = max(grupos, key=lambda g: max(p["conf"] for p in g))
+        return " ".join(p["word"] for p in mejor).title()
+    return None
+
+
 def analizar(resultado_json):
     texto, palabras = leer(resultado_json)
     return resumir(limpiar(palabras))
@@ -200,8 +298,11 @@ def analizar(resultado_json):
 def escuchar(modo="orden", limite=15.0, dispositivo=None, pausa=1.5):
     samplerate = int(sd.query_devices(dispositivo, "input")["default_samplerate"])
     rec = crear_reconocedor(modo, samplerate)
+    rec_es = crear_reconocedor_es(samplerate) if modo == "invitado" else None
     cola = queue.Queue()
     palabras = []
+    todas = []
+    palabras_es = []
     ultima_voz = None
 
     def guardar(indata, frames, M_time, status):
@@ -216,8 +317,11 @@ def escuchar(modo="orden", limite=15.0, dispositivo=None, pausa=1.5):
             except queue.Empty:
                 data = None
             if data is not None:
+                if rec_es and rec_es.AcceptWaveform(data):
+                    palabras_es += limpiar(leer(rec_es.Result())[1])
                 if rec.AcceptWaveform(data):
                     nuevas = limpiar(leer(rec.Result())[1])
+                    todas += nuevas
                     if nuevas and cal_conf(nuevas) >= UMBRAL:
                         palabras += nuevas
                         ultima_voz = time.time()
@@ -226,9 +330,14 @@ def escuchar(modo="orden", limite=15.0, dispositivo=None, pausa=1.5):
             if palabras and ultima_voz and time.time() - ultima_voz > pausa:
                 break
     final = limpiar(leer(rec.FinalResult())[1])
+    todas += final
     if final and cal_conf(final) >= UMBRAL:
         palabras += final
-    return resumir(palabras)
+    resultado = resumir(palabras)
+    if rec_es and resultado:
+        palabras_es += limpiar(leer(rec_es.FinalResult())[1])
+        resultado["nombre_es"] = nombre_espanol(todas, palabras_es)
+    return resultado
 
 
 q = queue.Queue()

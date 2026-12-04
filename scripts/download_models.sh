@@ -5,16 +5,17 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p models/vosk models/piper models/llm models/bert
 
-# ---------- STT: Vosk (ingles, modelo pequeno) ----------
-VOSK=vosk-model-small-en-us-0.15
-if [ ! -d "models/vosk/$VOSK" ]; then
-    echo "Descargando $VOSK..."
-    wget -q --show-progress -O /tmp/$VOSK.zip "https://alphacephei.com/vosk/models/$VOSK.zip"
-    unzip -q /tmp/$VOSK.zip -d models/vosk/
-    rm /tmp/$VOSK.zip
-else
-    echo "Vosk ya esta descargado."
-fi
+# ---------- STT: Vosk (ingles para la frase, espanol para el nombre) ----------
+for VOSK in vosk-model-small-en-us-0.15 vosk-model-small-es-0.42; do
+    if [ ! -d "models/vosk/$VOSK" ]; then
+        echo "Descargando $VOSK..."
+        wget -q --show-progress -O /tmp/$VOSK.zip "https://alphacephei.com/vosk/models/$VOSK.zip"
+        unzip -q /tmp/$VOSK.zip -d models/vosk/
+        rm /tmp/$VOSK.zip
+    else
+        echo "$VOSK ya esta descargado."
+    fi
+done
 
 PIPER_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US
 for VOZ in amy ryan; do

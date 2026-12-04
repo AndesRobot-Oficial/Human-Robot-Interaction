@@ -23,7 +23,7 @@ y **Orquestador** (lleva el flujo del reto y da las órdenes al resto del robot)
 | Parte | Herramientas y librerías |
 |---|---|
 | Base | Ubuntu 22.04, ROS 2 Humble (`rclpy`), Docker y Docker Compose |
-| STT | Vosk (`vosk-model-small-en-us-0.15`), `sounddevice` |
+| STT | Vosk (`vosk-model-small-en-us-0.15` para la frase, `vosk-model-small-es-0.42` para el nombre del invitado), `sounddevice` |
 | TTS | Piper (`piper-tts` 1.3.0, voces `en_US-amy-medium` y `en_US-ryan-medium`), `sounddevice`, `numpy` |
 | Timbre | `sounddevice`, `numpy` |
 | LLM | Ollama con `phi4-mini:3.8b`, `ollama`, `pydantic` |
@@ -46,7 +46,7 @@ ollama pull phi4-mini:3.8b
 docker compose up -d --build
 ```
 
-`download_models.sh` baja Vosk (`models/vosk/`), las voces de Piper (`models/piper/`) y BERT (`models/bert/`).
+`download_models.sh` baja los dos modelos de Vosk (`models/vosk/`), las voces de Piper (`models/piper/`) y BERT (`models/bert/`).
 Ollama corre en el computador, fuera de Docker; el contenedor lo ve porque usa la red del computador
 (`network_mode: host`).
 
@@ -70,6 +70,7 @@ Dentro del contenedor, en `~/hri_ws/src/andesrobot_hri`:
 |---|---|---|
 | STT libre | `python3 -c "import sys; sys.path.insert(0,'hri_speech'); from hri_speech.stt_engine import escuchar; print(escuchar('libre'))"` | Decir "My name is John and I like coffee" |
 | STT orden | lo mismo con `escuchar('orden')` | Decir "Bring me the bowl from the kitchen" |
+| STT invitado | lo mismo con `escuchar('invitado')` | Decir "My name is Alejandra and I like coffee". Devuelve también `nombre_es` |
 | TTS | `python3 hri_speech/hri_speech/tts_engine.py` | Escuchar la frase de prueba |
 | LLM | `python3 hri_llm/hri_llm/name_extractor.py --text "Hi, my name is John and I like coffee"` | No hay que hablar |
 | BERT | `python3 hri_bert/hri_bert/bert_extractor.py "bring me the bowl from the kitchen"` | No hay que hablar |
@@ -106,7 +107,7 @@ Para probar un nodo suelto se puede publicar a mano, por ejemplo
 | `hri_orchestrator/config/nombres.yaml` | `lugares_reto`: lugares del flujo → lugar del mapa (`puerta: indoor`). `lugares`: lo que dice la persona → lugar del mapa (`fridge: refrigerator`). `objetos`: lo que dice la persona → clase de objeto (`red bull: redbull_can`). `ubicacion_objetos`: dónde buscar cada objeto si la orden no dice el lugar (`bag: coat_rack`) |
 | `hri_orchestrator/config/topicos.yaml` | Nombres y tipos de los tópicos y acciones que usa el orquestador |
 | `hri_orchestrator/config/casa_lugares.yaml` | Lugares de la casa: nombre → pose (`x`, `y`, `yaw`) en el mapa |
-| `hri_speech/config/voz.yaml` | Límite y pausa del STT, voz del TTS (`en_US-amy-medium` Martha, `en_US-ryan-medium` Milo) y valores del timbre |
+| `hri_speech/config/voz.yaml` | Límite y pausa del STT, `nombres_es` (nombres de los invitados separados por coma, para nombres que no estén en `NOMBRES_COMUNES` de `stt_engine.py` o para que el STT solo escuche esos; vacío = usa la lista común), voz del TTS (`en_US-amy-medium` Martha, `en_US-ryan-medium` Milo) y valores del timbre |
 
 ## 7. Documentación
 

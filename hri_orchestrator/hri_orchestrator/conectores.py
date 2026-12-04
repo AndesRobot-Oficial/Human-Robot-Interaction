@@ -78,6 +78,7 @@ class Hri:
         self.hablando = Entrada(node, {'nombre': '/hri/hablando', 'mensaje': 'std_msgs/msg/Bool'})
         self.pedir_escucha = Salida(node, {'nombre': '/hri/escuchar', 'mensaje': 'std_msgs/msg/String'})
         self.texto = Entrada(node, {'nombre': '/hri/speech_text', 'mensaje': 'std_msgs/msg/String'})
+        self.nombre = Entrada(node, {'nombre': '/hri/speech_nombre', 'mensaje': 'std_msgs/msg/String'})
         self.llm_in = Salida(node, {'nombre': '/hri/llm/entrada', 'mensaje': 'std_msgs/msg/String'})
         self.llm_out = Entrada(node, {'nombre': '/hri/llm/salida', 'mensaje': 'std_msgs/msg/String'})
         self.bert_in = Salida(node, {'nombre': '/hri/bert/entrada', 'mensaje': 'std_msgs/msg/String'})
@@ -94,9 +95,14 @@ class Hri:
 
     def escuchar(self, modo='libre', tiempo=30.0):
         self.texto.limpiar()
+        self.nombre.limpiar()
         self.pedir_escucha.enviar(modo)
         msg = self.texto.esperar(None, tiempo)
         return msg.data if msg else ''
+
+    def nombre_escuchado(self, tiempo=1.0):
+        msg = self.nombre.esperar(None, tiempo)
+        return msg.data if msg and msg.data else None
 
     def interpretar_invitado(self, texto, tiempo=60.0):
         self.llm_out.limpiar()
