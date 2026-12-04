@@ -14,9 +14,12 @@ class SttNode(Node):
         super().__init__('stt_node')
         self.declare_parameter('limite_s', 15.0)
         self.declare_parameter('pausa_s', 1.5)
+        self.declare_parameter('nombres_es', '')
+        stt_engine.NOMBRES_ES = [n.strip().lower() for n in self.get_parameter('nombres_es').value.split(',') if n.strip()]
         self.hablando = False
         self.ocupado = threading.Lock()
         self.pub = self.create_publisher(String, '/hri/speech_text', 10)
+        self.pub_nombre = self.create_publisher(String, '/hri/speech_nombre', 10)
         self.create_subscription(String, '/hri/escuchar', self.on_escuchar, 10)
         self.create_subscription(Bool, '/hri/hablando', self.on_hablando, 10)
         self.get_logger().info('stt_node listo: publica en /hri/speech_text cuando recibe /hri/escuchar')
@@ -43,6 +46,10 @@ class SttNode(Node):
             )
             texto = resultado['texto'] if resultado else ''
             self.get_logger().info(f'escuche: "{texto}"')
+            if modo == 'invitado':
+                nombre = (resultado or {}).get('nombre_es') or ''
+                self.get_logger().info(f'nombre en espanol: "{nombre}"')
+                self.pub_nombre.publish(String(data=nombre))
             self.pub.publish(String(data=texto))
         except Exception as error:
             self.get_logger().error(f'error del STT: {error}')

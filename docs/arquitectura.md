@@ -7,7 +7,7 @@ Todos con `std_msgs`. Los datos van en JSON dentro de un `String`.
 | Nodo | Escucha | Publica |
 |---|---|---|
 | `timbre_node` | `/hri/timbre/activar` (Bool) | `/hri/doorbell_detected` (Bool) |
-| `stt_node` | `/hri/escuchar` (String: `libre` u `orden`), `/hri/hablando` (Bool) | `/hri/speech_text` (String) |
+| `stt_node` | `/hri/escuchar` (String: `libre`, `orden` o `invitado`), `/hri/hablando` (Bool) | `/hri/speech_text` (String), `/hri/speech_nombre` (String, solo en modo `invitado`) |
 | `tts_node` | `/hri/say` (String) | `/hri/hablando` (Bool) |
 | `llm_node` | `/hri/llm/entrada` (String) | `/hri/llm/salida` (JSON `{nombre, bebida, entendido}`) |
 | `bert_node` | `/hri/bert/entrada` (String) | `/hri/bert/salida` (JSON `{objeto, lugar, entendido}`) |
@@ -58,13 +58,13 @@ Para cada invitado (`invitado_1`, luego `invitado_2`):
 7. Volver a la sala → Visión confirma la persona al frente → "here is your ..." → Garra entrega (3 s) → `orden terminada`.
 
 Al final: presentar a los dos invitados (nombre y bebida del otro), recibir la bolsa (Visión la detecta, aviso de seguridad, `garra/proceder`) y `reto terminado`.
-Si un equipo no responde a tiempo, el orquestador lo avisa en el log y sigue.
+Si un equipo no responde a tiempo, el orquestador lo avisa en el log y sigue. Si Navegación no llega a un lugar, el orquestador reintenta (`reintentos_nav`, 1 por defecto) y, si vuelve a fallar, dice `no_llegue` ("Sorry, I could not get there. I will continue.") y sigue.
 
 ## Lo que se agregó a cada avance
 
 | Avance | Autores | Qué se agregó |
 |---|---|---|
-| STT (`stt_engine.py`) | Allisson y Felipe | Modo `libre` (sin gramática) para nombre y bebida, además del modo `orden` con su lista. `escuchar(modo)` devuelve `{texto, confianza, lugar, objeto}` y junta la frase hasta 1.5 s de silencio. Descarta pedazos con confianza menor a su `UMBRAL`. Busca el modelo en `models/vosk/`. `rubik's cube` → `rubik cube` (Vosk no conoce `rubik's`). Lo que corría al abrir el archivo quedó en `main()` |
+| STT (`stt_engine.py`) | Allisson y Felipe | Modo `libre` (sin gramática) para nombre y bebida, además del modo `orden` con su lista. `escuchar(modo)` devuelve `{texto, confianza, lugar, objeto}` y junta la frase hasta 1.5 s de silencio. Descarta pedazos con confianza menor a su `UMBRAL`. Busca el modelo en `models/vosk/`. `rubik's cube` → `rubik cube` (Vosk no conoce `rubik's`). Lo que corría al abrir el archivo quedó en `main()`. Modo `invitado`: el mismo audio pasa también por `vosk-model-small-es-0.42` y devuelve `nombre_es`, tomado de lo que sigue a "my name is" / "I am" / "call me". Solo acepta palabras de `NOMBRES_COMUNES` (303 nombres hispanos comunes) o de `nombres_es` en `voz.yaml`; si `nombres_es` trae nombres, el modelo en español solo reconoce esos. Si la persona no dice "my name is", toma el nombre de la lista dicho con confianza ≥ `UMBRAL`. El orquestador usa `nombre_es` y, si viene vacío, el nombre del LLM. Sin el modelo en español, el modo `invitado` funciona igual que `libre` |
 | TTS (`tts_engine.py`) | Allisson, Felipe y watitaa | Motor Piper (watitaa). `correct_pronun` corrige por palabra completa y sin importar mayúsculas (antes no corregía "Pepsi" y cambiaba "fantastic"); se agregó "coca-cola" al diccionario. `hablar(texto, voz)` carga la voz al primer uso desde `models/piper` (`en_US-amy-medium` Martha, `en_US-ryan-medium` Milo) y es la que usa `tts_node`. Dependencia: `piper-tts` |
 | LLM (`name_extractor.py`, `drink_extractor_phi.py`) | Sara y Juliana | Un solo modelo `phi4-mini:3.8b` y `OLLAMA_HOST` (los cambios del PR #2 de Juliana). En bebidas: tiempo límite de 20 s, descartar bebidas que la persona no dijo y la regla "I like X". El calentamiento del modelo (idea del PR #2) está en `llm_node` |
 | BERT (`bert_extractor.py`) | Juan Rivera | `run_inference`, `combine_subwords`, `extract_slots` y `clean_slots` salen de su notebook `Ruta.ipynb`. Se agregó `interpretar()`, que quita `[CLS]`/`[SEP]`, y `extract_slots` junta dos palabras de objeto seguidas ("orange juice"). El modelo es su `checkpoint-339`. T5 no se usa |
@@ -74,7 +74,3 @@ Si un equipo no responde a tiempo, el orquestador lo avisa en el log y sigue.
 
 `hri_dialogue` (gestor de diálogo), `hri_audio`, `hri_doorbell`, `hri_interfaces`, el árbol de `hri_orchestrator` (`py_trees`),
 `llm_agent_node` y `llm_backend`, y los launch viejos de `hri_bringup`.
-
-## Pendientes
-
-- STT: el modelo pequeño de Vosk confunde nombres ("John" → "joan"). Opciones: modelo más grande o lista de nombres del reto.
