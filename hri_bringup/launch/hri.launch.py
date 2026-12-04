@@ -13,10 +13,15 @@ def generate_launch_description():
     simular = LaunchConfiguration('simular')
     iniciar = LaunchConfiguration('iniciar')
     esperar_timbre = LaunchConfiguration('esperar_timbre')
+    lugares = LaunchConfiguration('lugares')
     return LaunchDescription([
         DeclareLaunchArgument('simular', default_value='false'),
         DeclareLaunchArgument('iniciar', default_value='false'),
         DeclareLaunchArgument('esperar_timbre', default_value='true'),
+        DeclareLaunchArgument('lugares', default_value=''),
+        DeclareLaunchArgument('simular_navegacion', default_value='true'),
+        DeclareLaunchArgument('simular_vision', default_value='true'),
+        DeclareLaunchArgument('simular_garra', default_value='true'),
         Node(package='hri_speech', executable='tts_node', name='tts_node',
              parameters=[voz], output='screen'),
         Node(package='hri_speech', executable='stt_node', name='stt_node',
@@ -27,7 +32,11 @@ def generate_launch_description():
         Node(package='hri_bert', executable='bert_node', name='bert_node', output='screen'),
         Node(package='hri_orchestrator', executable='task_orchestrator_node',
              name='task_orchestrator_node', output='screen',
-             parameters=[{'auto_iniciar': iniciar, 'esperar_timbre': esperar_timbre}]),
+             parameters=[{'auto_iniciar': iniciar, 'esperar_timbre': esperar_timbre,
+                          'lugares': lugares}]),
         Node(package='hri_orchestrator', executable='simulador_equipos', name='simulador_equipos',
-             output='screen', condition=IfCondition(simular)),
+             output='screen', condition=IfCondition(simular),
+             parameters=[{'simular_navegacion': LaunchConfiguration('simular_navegacion'),
+                          'simular_vision': LaunchConfiguration('simular_vision'),
+                          'simular_garra': LaunchConfiguration('simular_garra')}]),
     ])
