@@ -95,6 +95,11 @@ Después: poner el timbre, decir el nombre y la bebida, y cuando pregunte qué t
 Argumentos del launch: `simular` (false), `iniciar` (false: arranca solo, sin el `pub`),
 `esperar_timbre` (true: false salta el timbre). Sin `simular`, el orquestador usa las interfaces reales descritas en
 [`docs/contratos_externos.md`](docs/contratos_externos.md).
+Con `simular:=true`, `simular_navegacion`, `simular_vision` y `simular_garra` (true) eligen qué equipos simula;
+por ejemplo, con la navegación real del robot: `simular:=true simular_navegacion:=false`.
+`lugares` (vacío = `casa_lugares.yaml`) es la ruta del archivo de lugares del mapa. Para usar los de Navegación,
+arrancar el contenedor con `MAPAS_DIR=~/AndesRobot/Navegation/maps docker compose up -d` y lanzar con
+`lugares:=/home/hri/maps/<sitio>_lugares.yaml`. Al arrancar, el orquestador avisa qué lugares del reto faltan en ese archivo.
 
 Para probar un nodo suelto se puede publicar a mano, por ejemplo
 `ros2 topic pub --once /hri/say std_msgs/msg/String "{data: 'Hello'}"`.

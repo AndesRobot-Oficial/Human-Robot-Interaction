@@ -17,10 +17,15 @@ class TaskOrchestratorNode(Node):
         self.declare_parameter('intentos', 3)
         self.declare_parameter('reintentos_nav', 1)
         self.declare_parameter('auto_iniciar', False)
+        self.declare_parameter('lugares', '')
         carpeta = self.get_parameter('carpeta_config').value or None
         self.frases = cargar_yaml('frases.yaml', carpeta)
         self.nombres = cargar_yaml('nombres.yaml', carpeta)
-        self.c = Conectores(self, carpeta=carpeta)
+        self.c = Conectores(self, carpeta=carpeta, lugares=self.get_parameter('lugares').value or None)
+        necesarios = set(self.nombres['lugares_reto'].values()) | set(self.nombres.get('ubicacion_objetos', {}).values())
+        faltan = sorted(necesarios - set(self.c.nav.waypoints))
+        if faltan:
+            self.get_logger().warn(f'faltan estos lugares en el archivo de lugares: {", ".join(faltan)}')
         self.invitados = {}
         self.corriendo = threading.Lock()
         self.create_subscription(Bool, '/orquestador/iniciar', self.on_iniciar, 10)

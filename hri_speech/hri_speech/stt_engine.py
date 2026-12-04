@@ -279,14 +279,16 @@ def grupos_de_nombres(palabras_es, minimo):
 def nombre_espanol(palabras_en, palabras_es):
     ventana = ventana_nombre(palabras_en)
     if ventana:
-        dentro = [p for p in palabras_es if ventana[0] - 0.3 <= p["start"] < ventana[1]]
-        nombres = [p["word"] for p in dentro if es_nombre(p["word"])]
-        if nombres:
-            return " ".join(nombres).title()
-    grupos = grupos_de_nombres(palabras_es, UMBRAL)
-    if grupos:
-        mejor = max(grupos, key=lambda g: max(p["conf"] for p in g))
-        return " ".join(p["word"] for p in mejor).title()
+        for palabras in (palabras_es, palabras_en):
+            dentro = [p for p in palabras if ventana[0] - 0.3 <= p["start"] < ventana[1]]
+            nombres = [p["word"] for p in dentro if es_nombre(p["word"])]
+            if nombres:
+                return " ".join(nombres).title()
+    for palabras in (palabras_es, palabras_en):
+        grupos = grupos_de_nombres(palabras, UMBRAL)
+        if grupos:
+            mejor = max(grupos, key=lambda g: max(p["conf"] for p in g))
+            return " ".join(p["word"] for p in mejor).title()
     return None
 
 

@@ -19,24 +19,40 @@ class SimuladorEquipos(Node):
         super().__init__('simulador_equipos')
         self.declare_parameter('carpeta_config', '')
         self.declare_parameter('demora_s', 2.0)
+        self.declare_parameter('simular_navegacion', True)
+        self.declare_parameter('simular_vision', True)
+        self.declare_parameter('simular_garra', True)
         cfg = cargar_yaml('topicos.yaml', self.get_parameter('carpeta_config').value or None)
         v, g = cfg['vision'], cfg['garra']
         self.personas = []
-        ActionServer(self, NavigateToPose, cfg['navegacion']['ir_a']['nombre'], self.navegar)
+        equipos = []
+        if self.get_parameter('simular_navegacion').value:
+            ActionServer(self, NavigateToPose, cfg['navegacion']['ir_a']['nombre'], self.navegar)
+            equipos.append('Navegacion')
+        if self.get_parameter('simular_vision').value:
+            self.simular_vision(v)
+            equipos.append('Vision')
+        if self.get_parameter('simular_garra').value:
+            self.simular_garra(g)
+            equipos.append('Garra')
+        self.get_logger().info(f'simulador listo: {", ".join(equipos) or "ningun equipo"}')
+
+    def simular_vision(self, v):
         self.p_registrada = self.create_publisher(String, v['persona_registrada']['nombre'], 10)
         self.p_objeto = self.create_publisher(String, v['objeto_detectado']['nombre'], 10)
         self.p_posicion = self.create_publisher(Point, v['posicion_objeto']['nombre'], 10)
         self.p_frente = self.create_publisher(String, v['persona_al_frente']['nombre'], 10)
         self.p_sofa = self.create_publisher(String, v['personas_sofa']['nombre'], 10)
-        self.p_tiene = self.create_publisher(Bool, g['tiene_objeto']['nombre'], 10)
-        self.p_entregado = self.create_publisher(Bool, g['entregado']['nombre'], 10)
         self.create_subscription(String, v['registrar_persona']['nombre'], self.registrar, 10)
         self.create_subscription(String, v['buscar_objeto']['nombre'], self.buscar, 10)
+        self.create_timer(1.0, self.publicar_personas)
+
+    def simular_garra(self, g):
+        self.p_tiene = self.create_publisher(Bool, g['tiene_objeto']['nombre'], 10)
+        self.p_entregado = self.create_publisher(Bool, g['entregado']['nombre'], 10)
         self.create_subscription(String, g['agarrar']['nombre'], self.agarrar, 10)
         self.create_subscription(Bool, g['entregar']['nombre'], self.entregar, 10)
         self.create_subscription(Bool, g['proceder']['nombre'], self.proceder, 10)
-        self.create_timer(1.0, self.publicar_personas)
-        self.get_logger().info('simulador de Navegacion, Vision y Garra listo')
 
     def luego(self, funcion):
         threading.Timer(self.get_parameter('demora_s').value, funcion).start()

@@ -20,7 +20,7 @@ HRI considera que llegó solo si el resultado es `SUCCEEDED`. Si no llega, enví
 (`reintentos_nav` del orquestador, 1 por defecto) y, si vuelve a fallar, lo dice en voz alta y sigue con el reto.
 
 Las poses salen de `hri_orchestrator/config/casa_lugares.yaml`, copia de `maps/casa_lugares.yaml` del repo
-`Navegation`. HRI usa estos nombres de lugar, así que el archivo de lugares del robot real debe tenerlos:
+`Navegation`. Con el robot real se usa el `maps/<sitio>_lugares.yaml` de `Navegation` con el argumento `lugares` del launch. HRI usa estos nombres de lugar, así que el archivo de lugares del robot real debe tenerlos:
 
 | Lugar | Para qué |
 |---|---|

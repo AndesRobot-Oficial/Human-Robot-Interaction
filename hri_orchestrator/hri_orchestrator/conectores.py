@@ -124,14 +124,16 @@ class Hri:
 
 class Navegacion:
 
-    def __init__(self, node, cfg, carpeta=None):
+    def __init__(self, node, cfg, carpeta=None, lugares=None):
         self.node = node
         self.spec = cfg['ir_a']
         self.frame = cfg.get('frame', 'map')
         self.tiempo = float(cfg.get('tiempo_max_s', 120.0))
-        datos = cargar_yaml(cfg.get('waypoints', 'casa_lugares.yaml'), carpeta)
+        archivo = lugares or cfg.get('waypoints', 'casa_lugares.yaml')
+        datos = cargar_yaml(archivo, carpeta)
         datos = datos.get('ubicaciones', datos)
         self.waypoints = {k: v for k, v in datos.items() if isinstance(v, dict) and 'x' in v}
+        node.get_logger().info(f'lugares de {archivo}: {len(self.waypoints)}')
         if self.spec['tipo'] == 'accion':
             self.tipo = tipo_mensaje(self.spec['mensaje'])
             self.cliente = ActionClient(node, self.tipo, self.spec['nombre'])
@@ -231,10 +233,10 @@ class Garra:
 
 class Conectores:
 
-    def __init__(self, node, archivo='topicos.yaml', carpeta=None):
+    def __init__(self, node, archivo='topicos.yaml', carpeta=None, lugares=None):
         cfg = cargar_yaml(archivo, carpeta)
         self.hri = Hri(node)
-        self.nav = Navegacion(node, cfg['navegacion'], carpeta)
+        self.nav = Navegacion(node, cfg['navegacion'], carpeta, lugares)
         self.vision = Vision(node, cfg.get('vision', {}))
         self.garra = Garra(node, cfg.get('garra', {}))
         self.estado = Salida(node, cfg.get('orquestador', {}).get('estado'))

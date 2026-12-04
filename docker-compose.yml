@@ -20,6 +20,8 @@ services:
     volumes:
       # El repositorio (lo que editas en tu computador se ve dentro al instante)
       - .:/home/hri/hri_ws/src/andesrobot_hri
+      # Mapas y lugares de Navegacion (MAPAS_DIR=~/AndesRobot/Navegation/maps docker compose up -d)
+      - ${MAPAS_DIR:-./hri_orchestrator/config}:/home/hri/maps:ro
       # Resultados de la compilacion (se conservan entre reinicios)
       - hri_build:/home/hri/hri_ws/build
       - hri_install:/home/hri/hri_ws/install
